@@ -1,71 +1,81 @@
-// ─── Are.na API Types ───────────────────────────────────────────────
+// ─── Are.na API v3 Types ────────────────────────────────────────────
+// Shapes from the v3 OpenAPI spec (https://api.are.na/v3/openapi). Only the
+// fields this exporter consumes are typed; everything else is omitted.
+
+/** Pagination metadata attached to every v3 list response (`meta`). */
+export interface PaginationMeta {
+  current_page: number;
+  next_page: number | null;
+  prev_page: number | null;
+  per_page: number;
+  total_pages: number;
+  total_count: number;
+  has_more_pages: boolean;
+}
+
+/** Standard v3 list envelope: `{ data, meta }`. */
+export interface ListResponse<T> {
+  data: T[];
+  meta: PaginationMeta;
+}
+
+/** Markdown content object (v3 replaces v2's plain `content`/`description` strings). */
+export interface MarkdownContent {
+  markdown: string;
+  html: string;
+  plain: string;
+}
+
+/** Connection context, embedded on blocks/channels returned as channel contents. */
+export interface ArenaConnection {
+  position: number;
+  connected_at: string;
+}
 
 export interface ArenaChannel {
   id: number;
+  type: "Channel";
   title: string;
   slug: string;
-  status: "private" | "closed" | "public";
-  length: number;
+  visibility: "public" | "private" | "closed";
   created_at: string;
   updated_at: string;
-  user_id: number;
-  kind: "default" | "profile";
-  published: boolean;
-  open: boolean;
-  collaboration: boolean;
-  follower_count: number;
-  user?: ArenaUser;
-  contents?: (ArenaBlock | ArenaChannel)[];
-  total_pages?: number;
-  current_page?: number;
-  per?: number;
+  owner?: { id: number } | null;
+  counts?: {
+    blocks: number;
+    channels: number;
+    contents: number;
+    collaborators: number;
+  };
+  connection?: ArenaConnection | null;
 }
 
 export interface ArenaBlock {
   id: number;
+  /** v3 discriminator: always "Block" for blocks (channels use `type: "Channel"`). */
+  base_type: "Block";
+  /** v3 block type, replaces v2's `class`. */
+  type: "Text" | "Image" | "Link" | "Attachment" | "Embed" | "PendingBlock";
   title: string | null;
-  generated_title: string;
-  class: "Image" | "Text" | "Link" | "Media" | "Attachment";
-  base_class: "Block";
-  content: string | null;
-  content_html: string | null;
-  description: string | null;
-  description_html: string | null;
-  source: {
+  content?: MarkdownContent | null;
+  description?: MarkdownContent | null;
+  source?: {
     url: string;
-    provider: { name: string; url: string };
+    provider?: { name: string; url: string } | null;
   } | null;
-  image: {
-    filename: string;
-    content_type: string;
-    thumb: { url: string };
-    display: { url: string };
-    original: { url: string; file_size: number };
+  image?: {
+    small?: { src: string } | null;
+    medium?: { src: string } | null;
   } | null;
-  state: "Available" | "Failure" | "Processed" | "Processing";
-  user: ArenaUser;
+  state: "processing" | "available" | "failed";
   created_at: string;
   updated_at: string;
-  comment_count: number;
-  position?: number;
-  selected?: boolean;
-  connected_at?: string;
-  connected_by_user_id?: number;
-  connections?: ArenaChannel[];
+  /** Present when the block is returned as part of channel contents. */
+  connection?: ArenaConnection | null;
 }
 
-export interface ArenaUser {
-  id: number;
-  slug: string;
-  first_name: string;
-  last_name: string;
-  full_name: string;
-  avatar: string;
-  channel_count: number;
-  following_count: number;
-  follower_count: number;
-  profile_id: number;
-}
+/** A single item in a channel's contents: either a block or a nested channel. */
+export type ArenaContent = ArenaBlock | ArenaChannel;
 
 // ─── Local Storage Types ────────────────────────────────────────────
 

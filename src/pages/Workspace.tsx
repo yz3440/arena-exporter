@@ -119,11 +119,11 @@ export default function Workspace() {
           id: ch.id,
           title: ch.title,
           slug: ch.slug,
-          status: ch.status,
-          length: ch.length,
+          status: ch.visibility,
+          length: ch.counts?.contents ?? 0,
           created_at: ch.created_at,
           updated_at: ch.updated_at,
-          user_id: ch.user_id,
+          user_id: ch.owner?.id ?? 0,
           isSynced: synced,
           localBlockCount: localBlockCounts.get(ch.id) || 0,
         });
@@ -271,8 +271,8 @@ export default function Workspace() {
                   Are.na API
                 </a>
                 . Get one from{" "}
-                <a href="https://dev.are.na/oauth/applications" target="_blank" rel="noopener noreferrer" className="text-arena-green hover:underline">
-                  dev.are.na/oauth/applications
+                <a href="https://www.are.na/developers/personal-access-tokens" target="_blank" rel="noopener noreferrer" className="text-arena-green hover:underline">
+                  are.na/developers/personal-access-tokens
                 </a>
               </p>
             </div>
@@ -339,7 +339,7 @@ export default function Workspace() {
                 <span>{stats.channels} channels</span>
                 <span>{stats.blocks.toLocaleString()} blocks</span>
                 {stats.lastSync && (
-                  <span>Last sync {new Date(stats.lastSync).toLocaleDateString()}</span>
+                  <span>Last sync {new Date(stats.lastSync).toLocaleString()}</span>
                 )}
               </div>
             )}

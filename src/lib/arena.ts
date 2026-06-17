@@ -1,7 +1,8 @@
-import type { ArenaChannel, ArenaBlock } from "../types";
+import type { ArenaChannel, ArenaBlock, ArenaContent, ListResponse } from "../types";
 import { upsertChannel, upsertBlock, upsertConnection, setMeta, markChannelDone } from "./db";
 
-const BASE_URL = "https://api.are.na/v2";
+const BASE_URL = "https://api.are.na/v3";
+const PER_PAGE = 100; // v3 max page size (default 24); output is identical, just fewer requests
 const RATE_LIMIT_MS = 2000;
 
 export function getToken(): string {
@@ -69,12 +70,8 @@ async function arenaFetch<T>(path: string, retries = 5): Promise<T> {
 }
 
 // ─── Fetch all user channels (paginated) ────────────────────────────
-
-interface ChannelsResponse {
-  channels: ArenaChannel[];
-  total_pages: number;
-  current_page: number;
-}
+// v3 has no `/users/{id}/channels`; the equivalent is the user's contents
+// filtered to channels (`type=Channel`). Items come back as full Channel objects.
 
 export async function fetchAllChannels(): Promise<ArenaChannel[]> {
   const slug = getUserSlug();
@@ -83,9 +80,13 @@ export async function fetchAllChannels(): Promise<ArenaChannel[]> {
   let totalPages = 1;
 
   while (page <= totalPages) {
-    const data = await arenaFetch<ChannelsResponse>(`/users/${slug}/channels?page=${page}&per=50`);
-    all.push(...data.channels);
-    totalPages = data.total_pages;
+    const data = await arenaFetch<ListResponse<ArenaContent>>(
+      `/users/${slug}/contents?type=Channel&page=${page}&per=${PER_PAGE}`,
+    );
+    for (const item of data.data) {
+      if (item.type === "Channel") all.push(item as ArenaChannel);
+    }
+    totalPages = data.meta.total_pages;
     page++;
     if (page <= totalPages) await sleep(RATE_LIMIT_MS);
   }
@@ -94,13 +95,8 @@ export async function fetchAllChannels(): Promise<ArenaChannel[]> {
 }
 
 // ─── Fetch channel contents (paginated) ─────────────────────────────
-
-interface ChannelContentsResponse {
-  contents: (ArenaBlock | ArenaChannel)[];
-  total_pages: number;
-  current_page: number;
-  length: number;
-}
+// Contents are a mixed list of blocks and nested channels; keep only blocks
+// (v3 discriminator: `base_type === "Block"`, replacing v2's `base_class`).
 
 async function fetchChannelContents(
   slug: string,
@@ -111,18 +107,18 @@ async function fetchChannelContents(
   let totalPages = 1;
 
   while (page <= totalPages) {
-    const data = await arenaFetch<ChannelContentsResponse>(
-      `/channels/${slug}/contents?page=${page}&per=50`,
+    const data = await arenaFetch<ListResponse<ArenaContent>>(
+      `/channels/${slug}/contents?page=${page}&per=${PER_PAGE}`,
     );
 
-    for (const item of data.contents) {
-      if ("base_class" in item && item.base_class === "Block") {
+    for (const item of data.data) {
+      if ("base_type" in item && item.base_type === "Block") {
         blocks.push(item as ArenaBlock);
       }
     }
 
-    onProgress?.(blocks.length, data.length);
-    totalPages = data.total_pages;
+    onProgress?.(blocks.length, data.meta.total_count);
+    totalPages = data.meta.total_pages;
     page++;
     if (page <= totalPages) await sleep(RATE_LIMIT_MS);
   }
@@ -142,14 +138,14 @@ export async function syncSingleChannel(
     await upsertBlock({
       id: block.id,
       title: block.title,
-      generated_title: block.generated_title,
-      class: block.class,
-      content: block.content,
-      description: block.description,
+      generated_title: null, // removed in v3
+      class: block.type, // v3 renamed `class` → `type`
+      content: block.content?.markdown ?? null, // v3 content is a MarkdownContent object
+      description: block.description?.markdown ?? null,
       source_url: block.source?.url ?? null,
       source_provider: block.source?.provider?.name ?? null,
-      image_thumb: block.image?.thumb?.url ?? null,
-      image_display: block.image?.display?.url ?? null,
+      image_thumb: block.image?.small?.src ?? null, // v3: thumb → small.src
+      image_display: block.image?.medium?.src ?? null, // v3: display → medium.src
       state: block.state,
       created_at: block.created_at,
       updated_at: block.updated_at,
@@ -158,8 +154,8 @@ export async function syncSingleChannel(
     await upsertConnection({
       block_id: block.id,
       channel_id: channel.id,
-      position: block.position ?? null,
-      connected_at: block.connected_at ?? null,
+      position: block.connection?.position ?? null, // v3: position moved under `connection`
+      connected_at: block.connection?.connected_at ?? null,
     });
   }
 
@@ -174,17 +170,11 @@ export async function saveChannelMeta(ch: ArenaChannel) {
     id: ch.id,
     title: ch.title,
     slug: ch.slug,
-    status: ch.status,
-    length: ch.length,
+    status: ch.visibility, // v3 renamed `status` → `visibility` (same public/closed/private values)
+    length: ch.counts?.contents ?? 0, // v3 moved length → counts.contents
     created_at: ch.created_at,
     updated_at: ch.updated_at,
-    user_id: ch.user_id,
-    metadata: JSON.stringify({
-      kind: ch.kind,
-      published: ch.published,
-      open: ch.open,
-      collaboration: ch.collaboration,
-      follower_count: ch.follower_count,
-    }),
+    user_id: ch.owner?.id ?? 0, // v3 replaced user_id with owner.id
+    metadata: null, // v3 removed kind/published/open/collaboration/follower_count (this blob was never read)
   });
 }

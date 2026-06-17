@@ -8,7 +8,7 @@ Everything runs in your browser. Your data is stored locally using [IndexedDB](h
 
 ## How It Works
 
-1. **Sync** — Fetches your channels and blocks from the [Are.na API](https://dev.are.na/documentation) into your browser's local storage
+1. **Sync** — Fetches your channels and blocks from the [Are.na API](https://www.are.na/developers) into your browser's local storage
 2. **Browse** — View your synced channels and blocks in an Are.na-styled interface
 3. **Export** — Select channels, filter by date, pick fields, and download as CSV, JSON, or SQLite
 
@@ -25,7 +25,7 @@ bun run dev
 You'll need:
 
 - **Are.na User Slug** — your username from your profile URL
-- **Are.na Access Token** — a personal token used to authenticate with the [Are.na API](https://www.are.na/developers/explore). Get one from [dev.are.na/oauth/applications](https://dev.are.na/oauth/applications/new)
+- **Are.na Access Token** — a personal token used to authenticate with the [Are.na API](https://www.are.na/developers/explore). Get one from [are.na/developers/personal-access-tokens](https://www.are.na/developers/personal-access-tokens)
 
 Both are saved in your browser's [`localStorage`](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage) and configured in the Dashboard settings.
 
