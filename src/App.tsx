@@ -4,7 +4,7 @@ import Workspace from "./pages/Workspace";
 
 export default function App() {
   return (
-    <BrowserRouter basename="/arena-exporter">
+    <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
           <Route path="*" element={<Workspace />} />
